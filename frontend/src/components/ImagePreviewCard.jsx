@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { Image as ImageIcon, Trash2, RefreshCw, CheckCircle2, ZoomIn, Maximize2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Image as ImageIcon, Trash2, RefreshCw, CheckCircle2, Maximize2 } from 'lucide-react';
 import ImageZoomModal from './ImageZoomModal';
 
 const FIELD_LABELS = {
@@ -40,48 +40,11 @@ export default function ImagePreviewCard({
     });
   }
   const hasBoxes = availableFields.length > 0;
-
   const activeBox = availableFields.find((b) => b.field === highlightedField);
-
-  const zoomTransform = useMemo(() => {
-    if (!activeBox) return { scale: 1, tx: 0, ty: 0 };
-
-    let [x1, y1, x2, y2] = activeBox.bbox;
-    if (x2 <= 1 && y2 <= 1) {
-      x1 *= imgW;
-      x2 *= imgW;
-      y1 *= imgH;
-      y2 *= imgH;
-    } else if (x2 <= 100 && y2 <= 100 && imgW > 200) {
-      x1 = (x1 / 100) * imgW;
-      x2 = (x2 / 100) * imgW;
-      y1 = (y1 / 100) * imgH;
-      y2 = (y2 / 100) * imgH;
-    }
-
-    const boxW = Math.max(10, x2 - x1);
-    const boxH = Math.max(10, y2 - y1);
-    const boxCenterX = x1 + boxW / 2;
-    const boxCenterY = y1 + boxH / 2;
-
-    const scaleX = (imgW * 0.45) / boxW;
-    const scaleY = (imgH * 0.45) / boxH;
-    const scale = Math.min(4, Math.max(2.2, Math.min(scaleX, scaleY)));
-
-    const dx = boxCenterX - imgW / 2;
-    const dy = boxCenterY - imgH / 2;
-
-    return {
-      scale,
-      tx: -dx * scale,
-      ty: -dy * scale,
-    };
-  }, [activeBox, imgW, imgH]);
 
   return (
     <>
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-        {/* Header bar */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200">
           <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
             <ImageIcon size={15} className="text-blue-800" />
@@ -109,87 +72,62 @@ export default function ImagePreviewCard({
           </div>
         </div>
 
-        {/* Image display */}
         <div className="p-4 flex flex-col md:flex-row gap-4 items-start">
           <div className="w-full md:w-64 shrink-0">
             <div
               className="relative w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-200"
               style={{ aspectRatio: `${imgW} / ${imgH}` }}
             >
-              <div
-                className="w-full h-full transition-transform duration-500 ease-out"
-                style={{
-                  transformOrigin: 'center center',
-                  transform: activeBox
-                    ? `translate(${zoomTransform.tx}px, ${zoomTransform.ty}px) scale(${zoomTransform.scale})`
-                    : 'translate(0px, 0px) scale(1)',
-                }}
-              >
-                <img
-                  src={imageSrc}
-                  alt="Package Label"
-                  className="absolute inset-0 w-full h-full object-fill select-none"
-                />
-
-                {activeBox && (
-                  <svg
-                    className="absolute inset-0 w-full h-full pointer-events-none"
-                    viewBox={`0 0 ${imgW} ${imgH}`}
-                    preserveAspectRatio="none"
-                  >
-                    <rect
-                      x={activeBox.bbox[0]}
-                      y={activeBox.bbox[1]}
-                      width={Math.max(1, activeBox.bbox[2] - activeBox.bbox[0])}
-                      height={Math.max(1, activeBox.bbox[3] - activeBox.bbox[1])}
-                      className="bbox-pulse"
-                      fill="rgba(245, 158, 11, 0.15)"
-                      stroke="#f59e0b"
-                      strokeWidth={4}
-                      rx={4}
-                      ry={4}
-                    />
-                  </svg>
-                )}
-              </div>
+              <img
+                src={imageSrc}
+                alt="Package Label"
+                className="absolute inset-0 w-full h-full object-fill select-none"
+              />
 
               {activeBox && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onBoxClick && onBoxClick(activeBox.field);
-                  }}
-                  className="absolute top-2 left-2 bg-black/75 hover:bg-black text-white text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 z-10"
+                <svg
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  viewBox={`0 0 ${imgW} ${imgH}`}
+                  preserveAspectRatio="none"
                 >
-                  Reset Zoom
-                </button>
+                  <rect
+                    x={activeBox.bbox[0]}
+                    y={activeBox.bbox[1]}
+                    width={Math.max(1, activeBox.bbox[2] - activeBox.bbox[0])}
+                    height={Math.max(1, activeBox.bbox[3] - activeBox.bbox[1])}
+                    className="bbox-pulse"
+                    fill="rgba(245, 158, 11, 0.15)"
+                    stroke="#f59e0b"
+                    strokeWidth={4}
+                    rx={4}
+                    ry={4}
+                  />
+                </svg>
               )}
 
               <button
                 onClick={() => setIsZoomOpen(true)}
                 className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-[10px] font-semibold px-2 py-1 rounded flex items-center gap-1 z-10 cursor-zoom-in"
-                title="Open fullscreen inspector"
               >
                 <Maximize2 size={11} />
-                Fullscreen
+                Fullscreen Zoom
               </button>
             </div>
 
             {hasBoxes && (
               <div className="text-[10px] text-slate-500 text-center mt-2 font-medium">
                 {highlightedField
-                  ? `Auto-zoomed on: ${FIELD_LABELS[highlightedField]}`
-                  : 'Click a chip below to auto-zoom & highlight'}
+                  ? `Showing: ${FIELD_LABELS[highlightedField]} (click Fullscreen for auto-zoom)`
+                  : 'Click a chip below to locate a declaration'}
               </div>
             )}
           </div>
 
-          {/* Metadata Details */}
           <div className="flex-1 w-full space-y-3">
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-100">
                 <span className="text-slate-500 block">Filename</span>
-                <span className="font-semibold text-slate-800 truncate block mt-0.5" title={fileInfo?.name || 'package_label.jpg'}>
+                <span className="font-semibold text-slate-800 truncate block mt-0.5">
                   {fileInfo?.name || 'package_label.jpg'}
                 </span>
               </div>
@@ -203,19 +141,14 @@ export default function ImagePreviewCard({
 
             <div className="p-3 bg-blue-50/50 rounded-lg border border-blue-100 flex items-center justify-between">
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold block">
-                  Image Quality
-                </span>
+                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold block">Image Quality</span>
                 <span className="text-xs font-bold text-emerald-800 flex items-center gap-1 mt-0.5">
                   <CheckCircle2 size={13} className="text-emerald-600" />
                   {quality}
                 </span>
               </div>
-
               <div>
-                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold block">
-                  Text Visibility
-                </span>
+                <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold block">Text Visibility</span>
                 <span className="text-xs font-bold text-blue-900 flex items-center gap-1 mt-0.5">
                   <CheckCircle2 size={13} className="text-blue-600" />
                   {textVis}

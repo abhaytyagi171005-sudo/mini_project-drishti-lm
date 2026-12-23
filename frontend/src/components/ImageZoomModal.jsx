@@ -46,47 +46,47 @@ export default function ImageZoomModal({
 
   const activeBox = availableFields.find((b) => b.field === highlightedField);
 
-  const normalizedBBox = useMemo(() => {
+  const frac = useMemo(() => {
     if (!activeBox) return null;
     let [x1, y1, x2, y2] = activeBox.bbox;
-    if (x2 <= 1 && y2 <= 1) {
-      x1 *= imgW;
-      x2 *= imgW;
-      y1 *= imgH;
-      y2 *= imgH;
-    } else if (x2 <= 100 && y2 <= 100 && imgW > 200) {
-      x1 = (x1 / 100) * imgW;
-      x2 = (x2 / 100) * imgW;
-      y1 = (y1 / 100) * imgH;
-      y2 = (y2 / 100) * imgH;
+    if (x2 > 1.01 || y2 > 1.01) {
+      if (x2 > 100 || y2 > 100 || imgW > 200) {
+        x1 = x1 / imgW; x2 = x2 / imgW;
+        y1 = y1 / imgH; y2 = y2 / imgH;
+      } else {
+        x1 = x1 / 100; x2 = x2 / 100;
+        y1 = y1 / 100; y2 = y2 / 100;
+      }
     }
-    return [x1, y1, x2, y2];
+    x1 = Math.max(0, Math.min(1, x1));
+    y1 = Math.max(0, Math.min(1, y1));
+    x2 = Math.max(0, Math.min(1, x2));
+    y2 = Math.max(0, Math.min(1, y2));
+    const w = Math.max(0.02, x2 - x1);
+    const h = Math.max(0.02, y2 - y1);
+    return { x1, y1, w, h };
   }, [activeBox, imgW, imgH]);
 
-  const zoomTransform = useMemo(() => {
-    if (!normalizedBBox) return { scale: 1, tx: 0, ty: 0 };
-
-    const [x1, y1, x2, y2] = normalizedBBox;
-    const boxW = Math.max(20, x2 - x1);
-    const boxH = Math.max(20, y2 - y1);
-    const cx = x1 + boxW / 2;
-    const cy = y1 + boxH / 2;
-
-    const scaleX = (imgW * 0.35) / boxW;
-    const scaleY = (imgH * 0.35) / boxH;
-    const scale = Math.min(4.2, Math.max(2.2, Math.min(scaleX, scaleY)));
-
-    const dx = cx - imgW / 2;
-    const dy = cy - imgH / 2;
-
-    return {
-      scale,
-      tx: -dx * scale,
-      ty: -dy * scale,
-    };
-  }, [normalizedBBox, imgW, imgH]);
-
   if (!isOpen || !imageSrc) return null;
+
+  const pad = 0.35;
+  const crop = frac
+    ? {
+        x: Math.max(0, frac.x1 - frac.w * pad),
+        y: Math.max(0, frac.y1 - frac.h * pad),
+        w: Math.min(1, frac.w * (1 + 2 * pad)),
+        h: Math.min(1, frac.h * (1 + 2 * pad)),
+      }
+    : { x: 0, y: 0, w: 1, h: 1 };
+
+  const boxInCrop = frac
+    ? {
+        left: ((frac.x1 - crop.x) / crop.w) * 100,
+        top: ((frac.y1 - crop.y) / crop.h) * 100,
+        width: (frac.w / crop.w) * 100,
+        height: (frac.h / crop.h) * 100,
+      }
+    : null;
 
   return (
     <div
@@ -124,47 +124,34 @@ export default function ImageZoomModal({
       <div
         className="relative bg-slate-950 rounded-lg overflow-hidden shadow-2xl border border-white/10"
         style={{
-          width: `min(90vw, ${(80 * imgW) / imgH}vh)`,
-          aspectRatio: `${imgW} / ${imgH}`,
+          width: `min(85vw, ${(75 * crop.w * imgW) / (crop.h * imgH)}vh)`,
+          aspectRatio: `${crop.w * imgW} / ${crop.h * imgH}`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          className="w-full h-full transition-transform duration-500 ease-out"
+        <img
+          src={imageSrc}
+          alt="Package Label"
+          className="absolute max-w-none select-none transition-all duration-500 ease-out"
           style={{
-            transformOrigin: 'center center',
-            transform: activeBox
-              ? `translate(${zoomTransform.tx}px, ${zoomTransform.ty}px) scale(${zoomTransform.scale})`
-              : 'translate(0px, 0px) scale(1)',
+            width: `${(1 / crop.w) * 100}%`,
+            height: `${(1 / crop.h) * 100}%`,
+            left: `-${(crop.x / crop.w) * 100}%`,
+            top: `-${(crop.y / crop.h) * 100}%`,
           }}
-        >
-          <img
-            src={imageSrc}
-            alt="Package Label"
-            className="absolute inset-0 w-full h-full object-fill select-none"
-          />
+        />
 
-          {normalizedBBox && (
-            <svg
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox={`0 0 ${imgW} ${imgH}`}
-              preserveAspectRatio="none"
-            >
-              <rect
-                x={normalizedBBox[0]}
-                y={normalizedBBox[1]}
-                width={Math.max(1, normalizedBBox[2] - normalizedBBox[0])}
-                height={Math.max(1, normalizedBBox[3] - normalizedBBox[1])}
-                className="bbox-pulse"
-                fill="rgba(245, 158, 11, 0.18)"
-                stroke="#f59e0b"
-                strokeWidth={5}
-                rx={4}
-                ry={4}
-              />
-            </svg>
-          )}
-        </div>
+        {boxInCrop && (
+          <div
+            className="absolute border-4 border-amber-400 bg-amber-400/15 animate-pulse pointer-events-none"
+            style={{
+              left: `${boxInCrop.left}%`,
+              top: `${boxInCrop.top}%`,
+              width: `${boxInCrop.width}%`,
+              height: `${boxInCrop.height}%`,
+            }}
+          />
+        )}
       </div>
 
       {availableFields.length > 0 && (
