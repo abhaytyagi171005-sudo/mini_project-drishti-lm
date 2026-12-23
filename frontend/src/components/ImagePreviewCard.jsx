@@ -75,20 +75,16 @@ export default function ImagePreviewCard({
 
         {/* Body */}
         <div className="p-4 space-y-3">
-          {/* Full package image with blinking box on active declaration */}
-                    <div
-            className="relative w-full max-w-sm mx-auto bg-slate-950 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
-            style={{
-              aspectRatio: `${imgW} / ${imgH}`,
-              maxHeight: '280px',
-            }}
+               {/* Full package image with blinking box on active declaration */}
+          <div
+            className="relative w-full max-w-sm mx-auto h-56 bg-slate-950 rounded-lg overflow-hidden border border-slate-200 cursor-pointer flex items-center justify-center"
             onClick={() => setIsZoomOpen(true)}
             title="Click to open fullscreen auto-zoom inspector"
           >
             <img
               src={imageSrc}
               alt="Package Label"
-              className="absolute inset-0 w-full h-full object-fill select-none"
+              className="max-w-full max-h-full object-contain select-none"
             />
 
             {/* Blinking active declaration box */}
