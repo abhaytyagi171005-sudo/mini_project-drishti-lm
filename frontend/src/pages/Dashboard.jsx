@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   PlusCircle,
   CheckCircle2,
@@ -8,9 +8,10 @@ import {
   ArrowUpRight,
   Sparkles,
   ChevronRight,
+  ChevronDown,
   Package,
   Layers,
-  TrendingUp,
+  FlaskConical,
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { DEMO_PRODUCTS } from '../data/demoSamples';
@@ -21,6 +22,8 @@ export default function Dashboard({
   onSelectInspection,
   onStartDemoInspection,
 }) {
+  const [showSamples, setShowSamples] = useState(false);
+
   const totalCount = inspections.length;
   const compliantCount = inspections.filter((i) => i.status === 'COMPLIANT').length;
   const nonCompliantCount = inspections.filter((i) => i.status === 'NON_COMPLIANT').length;
@@ -135,82 +138,7 @@ export default function Dashboard({
         })}
       </div>
 
-      {/* Quick Demo Evaluation Panel */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
-                DEMO MODE
-              </span>
-              <h3 className="text-sm font-bold text-slate-900">
-                Pre-configured Demonstration Scenarios
-              </h3>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Sample data — evaluates pre-configured packages through the deterministic rule engine.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {DEMO_PRODUCTS.map((prod) => {
-            const isCompliant = prod.id === 'sample_compliant';
-            return (
-              <div
-                key={prod.id}
-                className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-blue-200 hover:shadow-xs transition-all flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
-                        {prod.category} Pack
-                      </span>
-                      <h4 className="text-sm font-bold text-slate-900 mt-0.5">
-                        {prod.name}
-                      </h4>
-                    </div>
-                    <StatusBadge status={prod.expected_status} size="sm" />
-                  </div>
-
-                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">
-                    {prod.description}
-                  </p>
-
-                  <ul className="mt-3 space-y-1.5 text-[11px] text-slate-600">
-                    {prod.highlights.slice(0, 3).map((hl, hIdx) => (
-                      <li key={hIdx} className="flex items-start gap-2">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${
-                            isCompliant ? 'bg-emerald-500' : 'bg-rose-500'
-                          }`}
-                        />
-                        <span>{hl}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500">
-                    Expected: <strong className="text-slate-800 font-mono">{prod.score_estimate}</strong>
-                  </span>
-                  <button
-                    onClick={() => onStartDemoInspection(prod.id)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors"
-                  >
-                    <span>Run Test Inspection</span>
-                    <ChevronRight size={13} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Recent Inspections Table */}
+      {/* Recent Inspections Table (Primary Focus) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
           <div className="flex items-center gap-2">
@@ -315,6 +243,98 @@ export default function Dashboard({
                 ))}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* Collapsible Instant Verification Samples (Demo) */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <button
+          onClick={() => setShowSamples((v) => !v)}
+          className="w-full flex items-center justify-between px-5 py-3.5 bg-slate-50 hover:bg-slate-100/80 transition-colors text-left"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+              <FlaskConical size={16} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Instant Verification Samples
+                </h3>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded">
+                  1-Click Test Cases
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Run instant compliance checks on compliant and non-compliant sample packages without uploading a photo.
+              </p>
+            </div>
+          </div>
+
+          <span className="flex items-center gap-1 text-xs font-bold text-slate-600 shrink-0 ml-3">
+            {showSamples ? 'Hide' : 'Show'}
+            {showSamples ? <ChevronDown size={15} className="rotate-180 transition-transform" /> : <ChevronDown size={15} />}
+          </span>
+        </button>
+
+        {showSamples && (
+          <div className="p-5 border-t border-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {DEMO_PRODUCTS.map((prod) => {
+                const isCompliant = prod.id === 'sample_compliant';
+                return (
+                  <div
+                    key={prod.id}
+                    className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-blue-200 hover:shadow-xs transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] font-mono font-bold text-slate-500 uppercase">
+                            {prod.category} Pack
+                          </span>
+                          <h4 className="text-sm font-bold text-slate-900 mt-0.5">
+                            {prod.name}
+                          </h4>
+                        </div>
+                        <StatusBadge status={prod.expected_status} size="sm" />
+                      </div>
+
+                      <p className="text-xs text-slate-600 mt-2 leading-relaxed">
+                        {prod.description}
+                      </p>
+
+                      <ul className="mt-3 space-y-1.5 text-[11px] text-slate-600">
+                        {prod.highlights.slice(0, 3).map((hl, hIdx) => (
+                          <li key={hIdx} className="flex items-start gap-2">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${
+                                isCompliant ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                            />
+                            <span>{hl}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-500">
+                        Expected: <strong className="text-slate-800 font-mono">{prod.score_estimate}</strong>
+                      </span>
+                      <button
+                        onClick={() => onStartDemoInspection(prod.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-100 hover:bg-blue-200 rounded-lg transition-colors"
+                      >
+                        <span>Run Test Inspection</span>
+                        <ChevronRight size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
