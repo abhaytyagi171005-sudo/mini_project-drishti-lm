@@ -1,4 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import {
+  FileText,
+  ArrowUpRight,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  Package,
+} from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Login from './pages/Login';
@@ -9,6 +18,7 @@ import Results from './pages/Results';
 import History from './pages/History';
 import Report from './pages/Report';
 import Settings from './pages/Settings';
+import StatusBadge from './components/StatusBadge';
 
 import {
   analyzePackage,
@@ -31,6 +41,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [inspections, setInspections] = useState([]);
   const [currentInspection, setCurrentInspectionState] = useState(null);
+  const [selectedReportInspection, setSelectedReportInspection] = useState(null);
   const [systemConfig, setSystemConfig] = useState(null);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
@@ -40,7 +51,6 @@ export default function App() {
   const [analyzingCategory, setAnalyzingCategory] = useState(null);
   const [analysisError, setAnalysisError] = useState(null);
 
-  // Load Session & System Diagnostics on mount
   useEffect(() => {
     const savedOfficer = getOfficerSession();
     if (savedOfficer) {
@@ -52,10 +62,8 @@ export default function App() {
       setCurrentInspectionState(savedCurrent);
     }
 
-    // Load initial inspections from backend or local storage
     loadInspections();
 
-    // Check system status
     getSystemConfig()
       .then((cfg) => setSystemConfig(cfg))
       .catch((_) => {});
@@ -72,7 +80,6 @@ export default function App() {
       console.warn('Backend history fetch failed, using local storage:', e);
     }
 
-    // Fallback to local storage
     const local = getStoredInspections();
     setInspections(local);
   };
@@ -98,21 +105,18 @@ export default function App() {
     try {
       let result;
       if (demoSampleId) {
-        // Run demo analysis through the deterministic compliance engine
         result = await demoAnalyzePackage(demoSampleId);
       } else {
-        // Run live package analysis (image -> Gemini AI extraction -> Rule engine)
         result = await analyzePackage(file, category);
       }
 
-      // Attach local preview URL if not present
       if (!result.product.image_url && previewUrl) {
         result.product.image_url = previewUrl;
       }
 
-      // Small staged delay so user sees pipeline completing
       setTimeout(() => {
         setCurrentInspectionState(result);
+        setCurrentInspection(result);
         saveInspectionToLocal(result);
         setInspections((prev) => {
           const filtered = prev.filter((i) => i.inspection_id !== result.inspection_id);
@@ -130,7 +134,6 @@ export default function App() {
 
   const handleStartDemoInspection = (demoId) => {
     setActiveTab('new-inspection');
-    // Pre-populate and run
     handleStartAnalysis({
       file: null,
       category: 'Food',
@@ -148,22 +151,138 @@ export default function App() {
     setActiveTab('results');
   };
 
+  const handleOpenReport = (insp) => {
+    setSelectedReportInspection(insp);
+    setActiveTab('reports');
+  };
+
   const handlePrint = () => {
     window.print();
   };
 
-  // If not logged in, render Login portal
   if (!officer) {
     return <Login onLogin={handleLogin} />;
   }
 
+  // Compliance Reports Archive View (shown when activeTab === 'reports' and no report selected)
+  const renderReportsArchive = () => (
+    <div className="space-y-6">
+      <div className="bg-gradient-to-r from-[#0B2034] via-[#0F2942] to-[#163A5F] rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+            <FileText size={13} /> Drishti-LM • Report Archive
+          </div>
+          <h1 className="text-xl font-black tracking-tight">
+            Compliance Reports
+          </h1>
+          <p className="text-xs text-slate-300 mt-0.5">
+            Select an inspection record to open its statutory compliance report with photographic evidence.
+          </p>
+        </div>
+        <span className="text-xs font-mono bg-white/10 border border-white/15 px-3 py-1.5 rounded-lg">
+          {inspections.length} saved record{inspections.length === 1 ? '' : 's'}
+        </span>
+      </div>
+
+      {inspections.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+          <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400 mb-3">
+            <Package size={22} />
+          </div>
+          <h4 className="text-sm font-bold text-slate-800">No reports available yet</h4>
+          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            Complete an inspection to generate a statutory compliance report.
+          </p>
+          <button
+            onClick={() => setActiveTab('new-inspection')}
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold text-[#0F2942] bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors"
+          >
+            Start New Inspection
+          </button>
+        </div>
+      ) : (
+        <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4 whitespace-nowrap">Report ID</th>
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Score</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Generated</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {inspections.map((insp) => (
+                  <tr
+                    key={insp.inspection_id}
+                    className="hover:bg-blue-50/40 transition-colors"
+                  >
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <span>{insp.inspection_id}</span>
+                        {insp.is_demo && (
+                          <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-200">
+                            DEMO
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <div className="font-bold text-slate-900">
+                        {insp.product?.product_name || insp.product?.generic_name || 'Packaged Commodity'}
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate max-w-[220px]">
+                        {insp.product?.manufacturer?.name || 'Manufacturer Unverified'}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <StatusBadge status={insp.status} size="sm" />
+                    </td>
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                      {insp.score ?? 0}%
+                    </td>
+                    <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
+                      {new Date(insp.created_at || Date.now()).toLocaleDateString('en-IN', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleOpenReport(insp)}
+                        className="inline-flex items-center gap-1 font-bold text-blue-900 bg-blue-100 hover:bg-blue-200 px-3 py-1.5 rounded-lg text-xs transition-colors"
+                      >
+                        <FileText size={13} />
+                        View Report
+                        <ArrowUpRight size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex">
-      {/* Sidebar Navigation */}
       <Sidebar
         activeTab={activeTab}
         onNavigate={(tab) => {
-          if (!isAnalyzing) setActiveTab(tab);
+          if (!isAnalyzing) {
+            setActiveTab(tab);
+            if (tab !== 'reports') {
+              setSelectedReportInspection(null);
+            }
+          }
         }}
         officer={officer}
         onLogout={handleLogout}
@@ -172,13 +291,16 @@ export default function App() {
         setIsMobileOpen={setIsMobileOpen}
       />
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
-        {/* Top Header */}
         <Header
           activeTab={activeTab}
           onNavigate={(tab) => {
-            if (!isAnalyzing) setActiveTab(tab);
+            if (!isAnalyzing) {
+              setActiveTab(tab);
+              if (tab !== 'reports') {
+                setSelectedReportInspection(null);
+              }
+            }
           }}
           systemConfig={systemConfig}
           setIsMobileOpen={setIsMobileOpen}
@@ -186,7 +308,6 @@ export default function App() {
           hasActiveInspection={Boolean(currentInspection)}
         />
 
-        {/* Dynamic Page Views */}
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'dashboard' && (
             <Dashboard
@@ -217,7 +338,10 @@ export default function App() {
             <Results
               inspection={currentInspection}
               onNewInspection={() => setActiveTab('new-inspection')}
-              onViewReport={() => setActiveTab('reports')}
+              onViewReport={() => {
+                setSelectedReportInspection(currentInspection);
+                setActiveTab('reports');
+              }}
               onPrint={handlePrint}
             />
           )}
@@ -231,12 +355,21 @@ export default function App() {
           )}
 
           {activeTab === 'reports' && (
-            <Report
-              inspection={currentInspection || inspections[0]}
-              officer={officer}
-              onBack={() => setActiveTab('results')}
-              onPrint={handlePrint}
-            />
+            <>
+              {selectedReportInspection || (currentInspection && inspections.length === 0) ? (
+                <Report
+                  inspection={selectedReportInspection || currentInspection}
+                  officer={officer}
+                  onBack={() => {
+                    setSelectedReportInspection(null);
+                    setActiveTab('results');
+                  }}
+                  onPrint={handlePrint}
+                />
+              ) : (
+                renderReportsArchive()
+              )}
+            </>
           )}
 
           {activeTab === 'settings' && (
