@@ -1,14 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Printer,
-  FileCheck2,
-  ShieldAlert,
-  ShieldCheck,
   CheckCircle2,
   XCircle,
-  AlertTriangle,
   ArrowLeft,
-  Info,
   Download,
   Camera,
 } from 'lucide-react';
@@ -23,37 +18,69 @@ const FIELD_LABELS = {
   country_of_origin: 'Country of Origin',
 };
 
-// Helper to crop an image region via canvas and return a data URL
-async function getCroppedDataUrl(imageSrc, bbox, imgW, imgH) {
-  if (!imageSrc || !Array.isArray(bbox) || bbox.length !== 4) return null;
+function getFieldValue(key, item) {
+  if (!item) return 'Detected on label';
+  if (item.raw_text) return item.raw_text;
+  if (item.value) return `${item.value}${item.unit ? ' ' + item.unit : ''}`;
+  if (key === 'manufacturer') {
+    return `${item.role || ''} ${item.name || ''} ${item.address || ''}`.trim();
+  }
+  if (key === 'dates') {
+    return [item.manufacture_date, item.best_before, item.use_by]
+      .filter(Boolean)
+      .join(' | ');
+  }
+  if (key === 'consumer_care') {
+    return [item.phone, item.email, item.address].filter(Boolean).join(' | ');
+  }
+  return 'Detected on label';
+}
+
+// Crop a bbox region from base64/data URL or normal URL safely via Canvas
+function getCroppedDataUrl(imageSrc, bbox) {
+  if (!imageSrc || !Array.isArray(bbox) || bbox.length !== 4) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // Do NOT set crossOrigin for data: URLs
     img.onload = () => {
-      let [x1, y1, x2, y2] = bbox;
-      // Normalize coordinate space
-      if (x2 <= 1 && y2 <= 1) {
-        x1 *= img.naturalWidth; x2 *= img.naturalWidth;
-        y1 *= img.naturalHeight; y2 *= img.naturalHeight;
-      } else if (x2 <= 100 && y2 <= 100 && img.naturalWidth > 200) {
-        x1 = (x1 / 100) * img.naturalWidth; x2 = (x2 / 100) * img.naturalWidth;
-        y1 = (y1 / 100) * img.naturalHeight; y2 = (y2 / 100) * img.naturalHeight;
-      }
-      const pad = 15;
-      const sx = Math.max(0, x1 - pad);
-      const sy = Math.max(0, y1 - pad);
-      const sw = Math.max(10, Math.min(img.naturalWidth - sx, x2 - x1 + pad * 2));
-      const sh = Math.max(10, Math.min(img.naturalHeight - sy, y2 - y1 + pad * 2));
+      try {
+        const natW = img.naturalWidth || img.width;
+        const natH = img.naturalHeight || img.height;
+        let [x1, y1, x2, y2] = bbox;
 
-      const canvas = document.createElement('canvas');
-      const scale = 2; // upscale for clarity
-      canvas.width = sw * scale;
-      canvas.height = sh * scale;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/png'));
+        if (x2 <= 1 && y2 <= 1) {
+          x1 *= natW; x2 *= natW;
+          y1 *= natH; y2 *= natH;
+        } else if (x2 <= 100 && y2 <= 100 && natW > 200) {
+          x1 = (x1 / 100) * natW; x2 = (x2 / 100) * natW;
+          y1 = (y1 / 100) * natH; y2 = (y2 / 100) * natH;
+        }
+
+        const pad = 12;
+        const sx = Math.max(0, Math.floor(x1 - pad));
+        const sy = Math.max(0, Math.floor(y1 - pad));
+        const sw = Math.max(10, Math.min(natW - sx, Math.ceil(x2 - x1 + pad * 2)));
+        const sh = Math.max(10, Math.min(natH - sy, Math.ceil(y2 - y1 + pad * 2)));
+
+        const canvas = document.createElement('canvas');
+        const scale = 2;
+        canvas.width = sw * scale;
+        canvas.height = sh * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+        resolve(canvas.toDataURL('image/png'));
+      } catch (err) {
+        console.error('Crop failed:', err);
+        resolve(null);
+      }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = (err) => {
+      console.error('Image load failed for crop:', err);
+      resolve(null);
+    };
     img.src = imageSrc;
   });
 }
@@ -64,27 +91,31 @@ export default function Report({
   onBack,
   onPrint,
 }) {
-  const [evidenceCrops, setEvidenceCrops] = React.useState([]);
+  const [evidenceCrops, setEvidenceCrops] = useState([]);
 
-  React.useEffect(() => {
+  // Grab image from product.image_url first (matches your JSON)
+  const reportImage =
+    inspection?.product?.image_url ||
+    inspection?.product?.image_src ||
+    inspection?.image_url ||
+    inspection?.image_src ||
+    inspection?.image_base64;
+
+  useEffect(() => {
     let active = true;
     async function buildCrops() {
-      if (!inspection) return;
-      const src = inspection.image_url || inspection.image_src || inspection.image_base64 || inspection.product?.image_src;
-      const imgMeta = inspection.image_metadata || inspection.imageMetadata || {};
-      const imgW = imgMeta.width || 900;
-      const imgH = imgMeta.height || 900;
+      if (!inspection || !reportImage) return;
       const product = inspection.product || {};
       const keys = ['manufacturer', 'quantity', 'mrp', 'dates', 'consumer_care'];
       const items = [];
       for (const key of keys) {
         const bbox = product[key]?.bbox;
         if (Array.isArray(bbox) && bbox.length === 4) {
-          const cropUrl = await getCroppedDataUrl(src, bbox, imgW, imgH);
+          const cropUrl = await getCroppedDataUrl(reportImage, bbox);
           items.push({
             field: key,
             label: FIELD_LABELS[key],
-            value: product[key]?.value || product[key]?.extracted || 'Detected on label',
+            value: getFieldValue(key, product[key]),
             bbox,
             cropUrl,
           });
@@ -94,7 +125,7 @@ export default function Report({
     }
     buildCrops();
     return () => { active = false; };
-  }, [inspection]);
+  }, [inspection, reportImage]);
 
   if (!inspection) {
     return (
@@ -108,22 +139,14 @@ export default function Report({
     inspection_id,
     status,
     score = 0,
-    category = 'Food',
     product = {},
     checks = [],
     summary = {},
     created_at,
     is_demo,
-    image_url,
-    image_src,
-    image_base64,
-    image_metadata,
-    imageMetadata,
   } = inspection;
 
   const violations = checks.filter((c) => c.status === 'FAIL');
-  const reviewItems = checks.filter((c) => c.status === 'REVIEW');
-  const reportImage = image_url || image_src || image_base64 || product?.image_src;
 
   const handleTriggerPrint = () => {
     if (onPrint) {
@@ -143,7 +166,6 @@ export default function Report({
       product,
       summary,
       checks,
-      image_metadata: image_metadata || imageMetadata,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -269,7 +291,6 @@ export default function Report({
             </div>
           </div>
 
-          {/* Rule Breakdown Summary Bar */}
           <div className="grid grid-cols-4 gap-2 text-center text-xs">
             <div className="p-2 bg-emerald-50 rounded border border-emerald-200">
               <span className="font-bold text-emerald-800 block text-base">{summary.pass_count ?? summary.pass ?? 0}</span>
@@ -334,10 +355,14 @@ export default function Report({
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-300 pb-1">
             2. Photographic Evidence Chain (Bounding-Box Crops)
           </h3>
+
           {evidenceCrops.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               {evidenceCrops.map((item) => (
-                <div key={item.field} className="p-3 rounded-xl border border-slate-300 bg-slate-50 space-y-2">
+                <div
+                  key={item.field}
+                  className="p-3 rounded-xl border border-slate-300 bg-slate-50 space-y-2 break-inside-avoid"
+                >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-slate-900 flex items-center gap-1.5">
                       <Camera size={13} className="text-blue-800" />
@@ -347,17 +372,19 @@ export default function Report({
                       [{item.bbox.map((n) => Math.round(n)).join(', ')}]
                     </span>
                   </div>
+
                   {item.cropUrl ? (
                     <img
                       src={item.cropUrl}
                       alt={`${item.label} evidence crop`}
-                      className="w-full h-28 object-contain bg-slate-900 rounded border border-slate-300"
+                      className="w-full h-28 object-contain bg-white rounded border border-slate-300"
                     />
                   ) : (
                     <div className="w-full h-20 bg-slate-200 rounded flex items-center justify-center text-slate-500 text-[10px]">
                       Crop unavailable
                     </div>
                   )}
+
                   <div className="font-mono text-[11px] text-slate-800 bg-white p-1.5 rounded border border-slate-200 break-words">
                     {item.value}
                   </div>

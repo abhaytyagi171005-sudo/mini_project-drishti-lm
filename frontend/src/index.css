@@ -77,3 +77,13 @@
 .bbox-pulse-red { animation: pulseBoxRed 0.8s infinite ease-in-out; }
 .bbox-pulse-green { animation: pulseBoxGreen 0.8s infinite ease-in-out; }
 .bbox-pulse-amber { animation: pulseBoxAmber 0.8s infinite ease-in-out; }
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  img {
+    max-width: 100% !important;
+    page-break-inside: avoid;
+  }
+}
