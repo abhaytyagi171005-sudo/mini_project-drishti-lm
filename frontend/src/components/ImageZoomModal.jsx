@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { X, RotateCcw } from 'lucide-react';
+import { X, RotateCcw, ChevronLeft, ChevronRight, FileText } from 'lucide-react';
 
 const FIELD_LABELS = {
   manufacturer: 'Manufacturer',
@@ -19,15 +19,6 @@ export default function ImageZoomModal({
   highlightedField,
   onBoxClick,
 }) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    return () => document.removeEventListener('keydown', handleKey);
-  }, [isOpen, onClose]);
-
   const imgW = imageMetadata?.width || 900;
   const imgH = imageMetadata?.height || 900;
 
@@ -37,7 +28,7 @@ export default function ImageZoomModal({
       ['manufacturer', 'quantity', 'mrp', 'dates', 'consumer_care'].forEach((key) => {
         const bbox = product[key]?.bbox;
         if (Array.isArray(bbox) && bbox.length === 4) {
-          list.push({ field: key, bbox });
+          list.push({ field: key, bbox, value: product[key]?.value });
         }
       });
     }
@@ -45,6 +36,28 @@ export default function ImageZoomModal({
   }, [product]);
 
   const activeBox = availableFields.find((b) => b.field === highlightedField);
+
+  // Arrow key navigation between chips
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        if (availableFields.length === 0) return;
+        const idx = availableFields.findIndex((b) => b.field === highlightedField);
+        let nextIdx = idx;
+        if (e.key === 'ArrowRight') {
+          nextIdx = idx < 0 ? 0 : (idx + 1) % availableFields.length;
+        } else {
+          nextIdx = idx < 0 ? 0 : (idx - 1 + availableFields.length) % availableFields.length;
+        }
+        if (onBoxClick) onBoxClick(availableFields[nextIdx].field);
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose, availableFields, highlightedField, onBoxClick]);
 
   const frac = useMemo(() => {
     if (!activeBox) return null;
@@ -66,6 +79,15 @@ export default function ImageZoomModal({
     const h = Math.max(0.02, y2 - y1);
     return { x1, y1, w, h };
   }, [activeBox, imgW, imgH]);
+
+  // Determine status color from product (fallback to amber)
+  const status = (activeBox?.value?.status || product?.[highlightedField]?.status || 'REVIEW').toUpperCase();
+  const pulseClass =
+    status.includes('FAIL') || status.includes('VIOLATION')
+      ? 'bbox-pulse-red'
+      : status.includes('PASS')
+      ? 'bbox-pulse-green'
+      : 'bbox-pulse-amber';
 
   if (!isOpen || !imageSrc) return null;
 
@@ -124,7 +146,7 @@ export default function ImageZoomModal({
       <div
         className="relative bg-slate-950 rounded-lg overflow-hidden shadow-2xl border border-white/10"
         style={{
-          width: `min(85vw, ${(75 * crop.w * imgW) / (crop.h * imgH)}vh)`,
+          width: `min(85vw, ${(70 * crop.w * imgW) / (crop.h * imgH)}vh)`,
           aspectRatio: `${crop.w * imgW} / ${crop.h * imgH}`,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -143,7 +165,13 @@ export default function ImageZoomModal({
 
         {boxInCrop && (
           <div
-            className="absolute border-4 border-amber-400 bg-amber-400/15 animate-pulse pointer-events-none"
+            className={`absolute border-4 bg-amber-400/15 pointer-events-none ${
+              pulseClass === 'bbox-pulse-red'
+                ? 'border-red-500'
+                : pulseClass === 'bbox-pulse-green'
+                ? 'border-emerald-500'
+                : 'border-amber-400'
+            } animate-pulse`}
             style={{
               left: `${boxInCrop.left}%`,
               top: `${boxInCrop.top}%`,
@@ -154,24 +182,68 @@ export default function ImageZoomModal({
         )}
       </div>
 
-      {availableFields.length > 0 && (
+      {/* Evidence caption bar */}
+      {activeBox && (
         <div
-          className="absolute bottom-6 flex flex-wrap justify-center gap-2 max-w-3xl z-20"
+          className="mt-3 max-w-2xl w-full bg-slate-900/90 border border-white/15 rounded-lg px-4 py-2.5 text-white flex items-start gap-2.5 z-20 shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
-          {availableFields.map(({ field }) => (
-            <button
-              key={field}
-              onClick={() => onBoxClick && onBoxClick(field)}
-              className={`px-4 py-2 rounded-full border text-sm font-bold transition-all ${
-                highlightedField === field
-                  ? 'bg-amber-500 text-white border-amber-400 shadow-lg'
-                  : 'bg-black/60 text-white border-white/30 hover:border-white'
-              }`}
-            >
-              {FIELD_LABELS[field]}
-            </button>
-          ))}
+          <FileText size={16} className="text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-xs leading-relaxed">
+            <div className="font-bold text-amber-300 uppercase tracking-wide text-[10px]">
+              Extracted Evidence — {FIELD_LABELS[activeBox.field]}
+            </div>
+            <div className="font-mono text-white/95 mt-0.5 break-words">
+              {activeBox.value || product?.[activeBox.field]?.value || product?.[activeBox.field]?.extracted || 'Value detected on label'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {availableFields.length > 0 && (
+        <div
+          className="absolute bottom-5 flex items-center justify-center gap-2 max-w-3xl z-20"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={() => {
+              const idx = availableFields.findIndex((b) => b.field === highlightedField);
+              const prev = idx <= 0 ? availableFields.length - 1 : idx - 1;
+              onBoxClick && onBoxClick(availableFields[prev].field);
+            }}
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
+            title="Previous declaration (Left Arrow)"
+          >
+            <ChevronLeft size={18} />
+          </button>
+
+          <div className="flex flex-wrap justify-center gap-2">
+            {availableFields.map(({ field }) => (
+              <button
+                key={field}
+                onClick={() => onBoxClick && onBoxClick(field)}
+                className={`px-4 py-2 rounded-full border text-sm font-bold transition-all ${
+                  highlightedField === field
+                    ? 'bg-amber-500 text-white border-amber-400 shadow-lg'
+                    : 'bg-black/60 text-white border-white/30 hover:border-white'
+                }`}
+              >
+                {FIELD_LABELS[field]}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={() => {
+              const idx = availableFields.findIndex((b) => b.field === highlightedField);
+              const next = idx < 0 || idx === availableFields.length - 1 ? 0 : idx + 1;
+              onBoxClick && onBoxClick(availableFields[next].field);
+            }}
+            className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-white border border-white/20"
+            title="Next declaration (Right Arrow)"
+          >
+            <ChevronRight size={18} />
+          </button>
         </div>
       )}
     </div>

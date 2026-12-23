@@ -62,3 +62,18 @@
 .bbox-pulse {
   animation: pulseBox 0.8s infinite ease-in-out;
 }
+@keyframes pulseBoxRed {
+  0%, 100% { stroke: #ef4444; stroke-width: 6px; filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.9)); }
+  50% { stroke: #dc2626; stroke-width: 10px; filter: drop-shadow(0 0 16px rgba(220, 38, 38, 1)); }
+}
+@keyframes pulseBoxGreen {
+  0%, 100% { stroke: #10b981; stroke-width: 6px; filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.9)); }
+  50% { stroke: #059669; stroke-width: 10px; filter: drop-shadow(0 0 16px rgba(5, 150, 105, 1)); }
+}
+@keyframes pulseBoxAmber {
+  0%, 100% { stroke: #f59e0b; stroke-width: 6px; filter: drop-shadow(0 0 8px rgba(245, 158, 11, 0.9)); }
+  50% { stroke: #d97706; stroke-width: 10px; filter: drop-shadow(0 0 16px rgba(217, 119, 6, 1)); }
+}
+.bbox-pulse-red { animation: pulseBoxRed 0.8s infinite ease-in-out; }
+.bbox-pulse-green { animation: pulseBoxGreen 0.8s infinite ease-in-out; }
+.bbox-pulse-amber { animation: pulseBoxAmber 0.8s infinite ease-in-out; }
