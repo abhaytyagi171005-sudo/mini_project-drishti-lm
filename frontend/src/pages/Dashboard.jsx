@@ -4,14 +4,13 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  FileText,
   Clock,
   ArrowUpRight,
   Sparkles,
-  ShieldAlert,
-  Layers,
   ChevronRight,
   Package,
+  Layers,
+  TrendingUp,
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import { DEMO_PRODUCTS } from '../data/demoSamples';
@@ -21,77 +20,76 @@ export default function Dashboard({
   onNavigate,
   onSelectInspection,
   onStartDemoInspection,
-  systemConfig,
 }) {
-  // Aggregate statistics
   const totalCount = inspections.length;
-  const compliantCount = inspections.filter(
-    (i) => i.status === 'COMPLIANT'
-  ).length;
-  const nonCompliantCount = inspections.filter(
-    (i) => i.status === 'NON_COMPLIANT'
-  ).length;
-  const reviewCount = inspections.filter(
-    (i) => i.status === 'NEEDS_REVIEW'
-  ).length;
+  const compliantCount = inspections.filter((i) => i.status === 'COMPLIANT').length;
+  const nonCompliantCount = inspections.filter((i) => i.status === 'NON_COMPLIANT').length;
+  const reviewCount = inspections.filter((i) => i.status === 'NEEDS_REVIEW').length;
+  const avgScore =
+    totalCount > 0
+      ? Math.round(inspections.reduce((acc, i) => acc + (i.score || 0), 0) / totalCount)
+      : 0;
 
   const statCards = [
     {
       label: 'Total Inspections',
       value: totalCount,
+      sub: `${avgScore}% avg score`,
       icon: Layers,
-      textColor: 'text-slate-900',
-      bgColor: 'bg-slate-50',
-      borderColor: 'border-slate-200',
-      iconColor: 'text-slate-600',
+      accent: 'text-slate-800',
+      bg: 'bg-white',
+      border: 'border-slate-200',
+      iconBg: 'bg-slate-100 text-slate-700',
     },
     {
       label: 'Compliant Packages',
       value: compliantCount,
+      sub: totalCount ? `${Math.round((compliantCount / totalCount) * 100)}% rate` : '0% rate',
       icon: CheckCircle2,
-      textColor: 'text-emerald-700',
-      bgColor: 'bg-emerald-50/50',
-      borderColor: 'border-emerald-200',
-      iconColor: 'text-emerald-600',
+      accent: 'text-emerald-700',
+      bg: 'bg-emerald-50/40',
+      border: 'border-emerald-200',
+      iconBg: 'bg-emerald-100 text-emerald-700',
     },
     {
-      label: 'Non-Compliant Packages',
+      label: 'Non-Compliant',
       value: nonCompliantCount,
+      sub: 'Definite violations',
       icon: XCircle,
-      textColor: 'text-rose-700',
-      bgColor: 'bg-rose-50/50',
-      borderColor: 'border-rose-200',
-      iconColor: 'text-rose-600',
+      accent: 'text-rose-700',
+      bg: 'bg-rose-50/40',
+      border: 'border-rose-200',
+      iconBg: 'bg-rose-100 text-rose-700',
     },
     {
-      label: 'Needs Manual Review',
+      label: 'Needs Review',
       value: reviewCount,
+      sub: 'Officer check required',
       icon: AlertTriangle,
-      textColor: 'text-amber-700',
-      bgColor: 'bg-amber-50/50',
-      borderColor: 'border-amber-200',
-      iconColor: 'text-amber-600',
+      accent: 'text-amber-700',
+      bg: 'bg-amber-50/40',
+      border: 'border-amber-200',
+      iconBg: 'bg-amber-100 text-amber-700',
     },
   ];
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Banner / Callout */}
-      <div className="bg-[#0F2942] rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
-        {/* Subtle background decoration */}
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-blue-600/20 to-transparent pointer-events-none" />
+      {/* Top Banner */}
+      <div className="bg-gradient-to-r from-[#0B2034] via-[#0F2942] to-[#163A5F] rounded-2xl p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-amber-400/10 to-transparent pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="max-w-xl">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-400/30 text-amber-300 text-[11px] font-bold uppercase tracking-wider mb-2">
               <Sparkles size={12} />
-              <span>Smart Legal Metrology Screening</span>
+              <span>Drishti-LM • Legal Metrology Engine</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Packaged Commodity Compliance Engine
+              Packaged Commodity Compliance Dashboard
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed">
-              Automated AI extraction of visible label declarations with deterministic Legal Metrology rule evaluation (LM-001 to LM-009).
+              Deterministic verification of Legal Metrology (Packaged Commodities) Rules, 2011 with bounding-box evidence and statutory reports.
             </p>
           </div>
 
@@ -101,7 +99,7 @@ export default function Dashboard({
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-extrabold text-[#0F2942] bg-amber-400 hover:bg-amber-300 shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5"
             >
               <PlusCircle size={16} />
-              <span>+ New Inspection</span>
+              <span>Start New Inspection</span>
             </button>
           </div>
         </div>
@@ -114,16 +112,23 @@ export default function Dashboard({
           return (
             <div
               key={idx}
-              className={`p-4 rounded-xl border ${stat.borderColor} ${stat.bgColor} bg-white shadow-2xs`}
+              className={`p-4 rounded-xl border ${stat.border} ${stat.bg} shadow-2xs flex flex-col justify-between`}
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 leading-tight">
                   {stat.label}
                 </span>
-                <Icon size={18} className={stat.iconColor} />
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${stat.iconBg}`}>
+                  <Icon size={16} />
+                </div>
               </div>
-              <div className={`text-2xl sm:text-3xl font-black mt-2 ${stat.textColor}`}>
-                {stat.value}
+              <div className="mt-3">
+                <div className={`text-2xl sm:text-3xl font-black ${stat.accent}`}>
+                  {stat.value}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                  {stat.sub}
+                </div>
               </div>
             </div>
           );
@@ -135,7 +140,7 @@ export default function Dashboard({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
                 DEMO MODE
               </span>
               <h3 className="text-sm font-bold text-slate-900">
@@ -143,7 +148,7 @@ export default function Dashboard({
               </h3>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Sample data — not an actual government inspection. Evaluates pre-configured label packages through the deterministic rule engine.
+              Sample data — evaluates pre-configured packages through the deterministic rule engine.
             </p>
           </div>
         </div>
@@ -154,7 +159,7 @@ export default function Dashboard({
             return (
               <div
                 key={prod.id}
-                className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300 transition-all flex flex-col justify-between"
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-blue-200 hover:shadow-xs transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -173,10 +178,14 @@ export default function Dashboard({
                     {prod.description}
                   </p>
 
-                  <ul className="mt-3 space-y-1 text-[11px] text-slate-600">
+                  <ul className="mt-3 space-y-1.5 text-[11px] text-slate-600">
                     {prod.highlights.slice(0, 3).map((hl, hIdx) => (
-                      <li key={hIdx} className="flex items-center gap-1.5">
-                        <span className={`w-1.5 h-1.5 rounded-full ${isCompliant ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                      <li key={hIdx} className="flex items-start gap-2">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${
+                            isCompliant ? 'bg-emerald-500' : 'bg-rose-500'
+                          }`}
+                        />
                         <span>{hl}</span>
                       </li>
                     ))}
@@ -185,7 +194,7 @@ export default function Dashboard({
 
                 <div className="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-500">
-                    Expected Score: <strong className="text-slate-800">{prod.score_estimate}</strong>
+                    Expected: <strong className="text-slate-800 font-mono">{prod.score_estimate}</strong>
                   </span>
                   <button
                     onClick={() => onStartDemoInspection(prod.id)}
@@ -243,13 +252,13 @@ export default function Dashboard({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3 px-6">Inspection ID</th>
-                  <th className="py-3 px-6">Product</th>
-                  <th className="py-3 px-6">Category</th>
-                  <th className="py-3 px-6">Compliance Status</th>
-                  <th className="py-3 px-6">Screening Score</th>
-                  <th className="py-3 px-6">Date / Time</th>
-                  <th className="py-3 px-6 text-right">Action</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Inspection ID</th>
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Category</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Score</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Date / Time</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -259,44 +268,44 @@ export default function Dashboard({
                     onClick={() => onSelectInspection(insp)}
                     className="hover:bg-blue-50/40 cursor-pointer transition-colors"
                   >
-                    <td className="py-3.5 px-6 font-mono font-bold text-slate-800">
-                      <div className="flex items-center gap-2">
+                    <td className="py-3.5 px-4 font-mono font-bold text-slate-800 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
                         <span>{insp.inspection_id}</span>
                         {insp.is_demo && (
-                          <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded border border-amber-200">
+                          <span className="text-[9px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded border border-amber-200">
                             DEMO
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="py-3.5 px-6">
+                    <td className="py-3.5 px-4">
                       <div className="font-bold text-slate-900">
                         {insp.product?.product_name || insp.product?.generic_name || 'Packaged Commodity'}
                       </div>
-                      <div className="text-[11px] text-slate-500 truncate max-w-xs">
+                      <div className="text-[11px] text-slate-500 truncate max-w-[220px]">
                         {insp.product?.manufacturer?.name || 'Manufacturer Unverified'}
                       </div>
                     </td>
-                    <td className="py-3.5 px-6 font-medium text-slate-700">
+                    <td className="py-3.5 px-4 font-medium text-slate-700 whitespace-nowrap">
                       {insp.category || insp.product?.category || 'General'}
                     </td>
-                    <td className="py-3.5 px-6">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
                       <StatusBadge status={insp.status} size="sm" />
                     </td>
-                    <td className="py-3.5 px-6">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-mono font-bold text-slate-800">
                         {insp.score}%
                       </span>
                     </td>
-                    <td className="py-3.5 px-6 text-slate-500 font-mono text-[11px]">
+                    <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px] whitespace-nowrap">
                       {new Date(insp.created_at || Date.now()).toLocaleDateString('en-IN', {
+                        day: '2-digit',
                         month: 'short',
-                        day: 'numeric',
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
                     </td>
-                    <td className="py-3.5 px-6 text-right">
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 font-semibold text-blue-800 hover:text-blue-900 text-xs">
                         <span>Inspect</span>
                         <ArrowUpRight size={13} />

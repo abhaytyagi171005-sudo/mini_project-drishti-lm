@@ -8,7 +8,6 @@ import {
   UserCheck,
   LogOut,
   Shield,
-  Layers,
   ChevronRight,
 } from 'lucide-react';
 
@@ -92,7 +91,7 @@ export default function Sidebar({
                   Package Compliance
                 </h1>
                 <div className="text-[10px] text-slate-400 font-medium">
-                  SIH26034 Prototype V1
+                  Drishti-LM
                 </div>
               </div>
             </div>
