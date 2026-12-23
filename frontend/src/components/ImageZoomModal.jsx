@@ -46,7 +46,6 @@ export default function ImageZoomModal({
 
   const activeBox = availableFields.find((b) => b.field === highlightedField);
 
-  // Normalize bbox in case backend sends 0..1 instead of pixels
   const normalizedBBox = useMemo(() => {
     if (!activeBox) return null;
     let [x1, y1, x2, y2] = activeBox.bbox;
@@ -55,11 +54,15 @@ export default function ImageZoomModal({
       x2 *= imgW;
       y1 *= imgH;
       y2 *= imgH;
+    } else if (x2 <= 100 && y2 <= 100 && imgW > 200) {
+      x1 = (x1 / 100) * imgW;
+      x2 = (x2 / 100) * imgW;
+      y1 = (y1 / 100) * imgH;
+      y2 = (y2 / 100) * imgH;
     }
     return [x1, y1, x2, y2];
   }, [activeBox, imgW, imgH]);
 
-  // Auto-zoom transform to center the active box
   const zoomTransform = useMemo(() => {
     if (!normalizedBBox) return { scale: 1, tx: 0, ty: 0 };
 
@@ -69,16 +72,18 @@ export default function ImageZoomModal({
     const cx = x1 + boxW / 2;
     const cy = y1 + boxH / 2;
 
-    // Zoom so the box fills roughly 40% of the image dimension, clamped 2.2x–4.5x
-    const scaleX = (imgW * 0.40) / boxW;
-    const scaleY = (imgH * 0.40) / boxH;
-    const scale = Math.min(4.5, Math.max(2.2, Math.min(scaleX, scaleY)));
+    const scaleX = (imgW * 0.35) / boxW;
+    const scaleY = (imgH * 0.35) / boxH;
+    const scale = Math.min(4.2, Math.max(2.2, Math.min(scaleX, scaleY)));
 
-    // Translate in un-scaled coordinates before scaling around center
-    const tx = imgW / 2 - cx;
-    const ty = imgH / 2 - cy;
+    const dx = cx - imgW / 2;
+    const dy = cy - imgH / 2;
 
-    return { scale, tx, ty };
+    return {
+      scale,
+      tx: -dx * scale,
+      ty: -dy * scale,
+    };
   }, [normalizedBBox, imgW, imgH]);
 
   if (!isOpen || !imageSrc) return null;
@@ -124,13 +129,13 @@ export default function ImageZoomModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Transformed layer */}
         <div
           className="w-full h-full transition-transform duration-500 ease-out"
           style={{
+            transformOrigin: 'center center',
             transform: activeBox
-              ? `scale(${zoomTransform.scale}) translate(${zoomTransform.tx}px, ${zoomTransform.ty}px)`
-              : 'scale(1) translate(0px, 0px)',
+              ? `translate(${zoomTransform.tx}px, ${zoomTransform.ty}px) scale(${zoomTransform.scale})`
+              : 'translate(0px, 0px) scale(1)',
           }}
         >
           <img
@@ -139,7 +144,6 @@ export default function ImageZoomModal({
             className="absolute inset-0 w-full h-full object-fill select-none"
           />
 
-          {/* Blinking active bounding box */}
           {normalizedBBox && (
             <svg
               className="absolute inset-0 w-full h-full pointer-events-none"

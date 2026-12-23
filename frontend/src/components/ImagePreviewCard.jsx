@@ -30,7 +30,6 @@ export default function ImagePreviewCard({
   const imgW = imageMetadata?.width || 900;
   const imgH = imageMetadata?.height || 900;
 
-  // Fields that have a bbox available
   const availableFields = [];
   if (product) {
     ['manufacturer', 'quantity', 'mrp', 'dates', 'consumer_care'].forEach((key) => {
@@ -42,31 +41,41 @@ export default function ImagePreviewCard({
   }
   const hasBoxes = availableFields.length > 0;
 
-  // Only render the bbox for the currently highlighted field
   const activeBox = availableFields.find((b) => b.field === highlightedField);
 
-  // Calculate auto-zoom transform to center the active bbox
   const zoomTransform = useMemo(() => {
     if (!activeBox) return { scale: 1, tx: 0, ty: 0 };
 
-    const [x1, y1, x2, y2] = activeBox.bbox;
+    let [x1, y1, x2, y2] = activeBox.bbox;
+    if (x2 <= 1 && y2 <= 1) {
+      x1 *= imgW;
+      x2 *= imgW;
+      y1 *= imgH;
+      y2 *= imgH;
+    } else if (x2 <= 100 && y2 <= 100 && imgW > 200) {
+      x1 = (x1 / 100) * imgW;
+      x2 = (x2 / 100) * imgW;
+      y1 = (y1 / 100) * imgH;
+      y2 = (y2 / 100) * imgH;
+    }
+
     const boxW = Math.max(10, x2 - x1);
     const boxH = Math.max(10, y2 - y1);
     const boxCenterX = x1 + boxW / 2;
     const boxCenterY = y1 + boxH / 2;
 
-    // Target scale: make the box fill ~45% of the frame width or height
     const scaleX = (imgW * 0.45) / boxW;
     const scaleY = (imgH * 0.45) / boxH;
-    // Clamp scale between 2.2x and 4x so it zooms in nicely without pixelating too much
     const scale = Math.min(4, Math.max(2.2, Math.min(scaleX, scaleY)));
 
-    // Translate so boxCenter aligns with image center
-    // Using percentage-based translation relative to image natural dimensions
-    const tx = (imgW / 2 - boxCenterX) * scale;
-    const ty = (imgH / 2 - boxCenterY) * scale;
+    const dx = boxCenterX - imgW / 2;
+    const dy = boxCenterY - imgH / 2;
 
-    return { scale, tx, ty };
+    return {
+      scale,
+      tx: -dx * scale,
+      ty: -dy * scale,
+    };
   }, [activeBox, imgW, imgH]);
 
   return (
@@ -103,27 +112,25 @@ export default function ImagePreviewCard({
         {/* Image display */}
         <div className="p-4 flex flex-col md:flex-row gap-4 items-start">
           <div className="w-full md:w-64 shrink-0">
-            {/* Viewport container with overflow hidden for auto-zoom */}
             <div
               className="relative w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-200"
               style={{ aspectRatio: `${imgW} / ${imgH}` }}
             >
-              {/* Transformed layer */}
               <div
-                className="w-full h-full origin-center transition-transform duration-500 ease-out"
+                className="w-full h-full transition-transform duration-500 ease-out"
                 style={{
+                  transformOrigin: 'center center',
                   transform: activeBox
-                    ? `scale(${zoomTransform.scale}) translate(${zoomTransform.tx / zoomTransform.scale}px, ${zoomTransform.ty / zoomTransform.scale}px)`
-                    : 'scale(1) translate(0px, 0px)',
+                    ? `translate(${zoomTransform.tx}px, ${zoomTransform.ty}px) scale(${zoomTransform.scale})`
+                    : 'translate(0px, 0px) scale(1)',
                 }}
               >
                 <img
                   src={imageSrc}
                   alt="Package Label"
-                  className="w-full h-full object-fill select-none"
+                  className="absolute inset-0 w-full h-full object-fill select-none"
                 />
 
-                {/* Active Box Overlay */}
                 {activeBox && (
                   <svg
                     className="absolute inset-0 w-full h-full pointer-events-none"
@@ -146,7 +153,6 @@ export default function ImagePreviewCard({
                 )}
               </div>
 
-              {/* Reset Zoom button (only when zoomed) */}
               {activeBox && (
                 <button
                   onClick={(e) => {
@@ -159,7 +165,6 @@ export default function ImagePreviewCard({
                 </button>
               )}
 
-              {/* Expand to Fullscreen Modal button */}
               <button
                 onClick={() => setIsZoomOpen(true)}
                 className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-[10px] font-semibold px-2 py-1 rounded flex items-center gap-1 z-10 cursor-zoom-in"
@@ -196,7 +201,6 @@ export default function ImagePreviewCard({
               </div>
             </div>
 
-            {/* Quality indicators */}
             <div className="p-3 bg-blue-50/50 rounded-lg border border-blue-100 flex items-center justify-between">
               <div>
                 <span className="text-[11px] uppercase tracking-wider text-slate-500 font-bold block">
@@ -219,7 +223,6 @@ export default function ImagePreviewCard({
               </div>
             </div>
 
-            {/* Field chips — clicking toggles the box on/off */}
             {hasBoxes && (
               <div className="flex flex-wrap gap-2 text-[10px] pt-1">
                 {availableFields.map(({ field }) => (
@@ -241,7 +244,6 @@ export default function ImagePreviewCard({
         </div>
       </div>
 
-      {/* Fullscreen zoom modal */}
       <ImageZoomModal
         isOpen={isZoomOpen}
         onClose={() => setIsZoomOpen(false)}
