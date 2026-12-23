@@ -4,18 +4,14 @@ import {
   PlusCircle,
   ShieldCheck,
   ShieldAlert,
-  ShieldX,
   Printer,
-  ChevronRight,
   Info,
   CheckCircle2,
   XCircle,
   AlertTriangle,
   Layers,
-  ArrowLeft,
-  Calendar,
-  Building2,
-  Package,
+  MapPin,
+  RotateCcw,
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import CheckCard from '../components/CheckCard';
@@ -24,7 +20,6 @@ import ScoreMeter from '../components/ScoreMeter';
 import ExtractedInfoTable from '../components/ExtractedInfoTable';
 import ImagePreviewCard from '../components/ImagePreviewCard';
 
-// Map rule IDs / fields to bbox fields for highlighting
 const RULE_FIELD_MAP = {
   LM_001: 'manufacturer',
   LM_002: 'country_of_origin',
@@ -39,10 +34,8 @@ const RULE_FIELD_MAP = {
 
 function resolveFieldFromRule(check) {
   if (!check) return null;
-  // Try rule_id first (e.g., "LM-001" or "LM_001")
   const normalized = (check.rule_id || '').replace('-', '_');
   if (RULE_FIELD_MAP[normalized]) return RULE_FIELD_MAP[normalized];
-  // Fallback to the `field` on the check
   const f = (check.field || '').toLowerCase();
   if (f.includes('manufacturer') || f.includes('packer') || f.includes('importer')) return 'manufacturer';
   if (f.includes('quantity')) return 'quantity';
@@ -52,6 +45,15 @@ function resolveFieldFromRule(check) {
   if (f.includes('origin')) return 'country_of_origin';
   return null;
 }
+
+const FIELD_LABELS = {
+  manufacturer: 'Manufacturer',
+  quantity: 'Net Quantity',
+  mrp: 'MRP',
+  dates: 'Dates',
+  consumer_care: 'Consumer Care',
+  country_of_origin: 'Country of Origin',
+};
 
 export default function Results({
   inspection,
@@ -95,21 +97,19 @@ export default function Results({
     setSelectedCheck(chk);
     setIsModalOpen(true);
     const field = resolveFieldFromRule(chk);
-    setHighlightedField(field);
+    if (field) setHighlightedField(field);
   };
 
   const handleCloseModal = () => {
     setSelectedCheck(null);
     setIsModalOpen(false);
-    setHighlightedField(null);
+    // Keep highlightedField active so the officer can still see the box on the label
   };
 
   const handleBoxClick = (field) => {
-    // Toggle highlight if the same field is clicked
     setHighlightedField((prev) => (prev === field ? null : field));
   };
 
-  // Fallback demo image if product.image_url missing
   const fallbackImage =
     product.image_url ||
     (is_demo
@@ -118,33 +118,42 @@ export default function Results({
         : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="%237F1D1D"/><text x="50" y="80" fill="%23FFF" font-size="28">CRUNCHY BITES</text><text x="50" y="130" fill="%23FECACA" font-size="18">Price: Rs. 120 | Net: 500g</text><text x="50" y="200" fill="%23FCA5A5" font-size="14">[MISSING ADDRESS, MFG DATE &amp; CARE]</text></svg>'
       : '/package_placeholder.png');
 
+  const passCount = summary.pass_count ?? summary.pass ?? 0;
+  const failCount = summary.fail_count ?? summary.fail ?? 0;
+  const reviewCount = summary.review_count ?? summary.review ?? 0;
+  const naCount = summary.na_count ?? summary.na ?? 0;
+
   return (
     <div className="space-y-6 pb-16">
       {/* Top Banner: Product ID & Overall Status */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#0B2034] via-[#0F2942] to-[#163A5F] rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-amber-400/10 to-transparent pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md">
+              <span className="font-mono text-xs font-bold text-amber-300 bg-amber-500/15 border border-amber-400/30 px-2.5 py-1 rounded-md">
                 {inspection_id}
               </span>
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded-md">
+              <span className="text-xs font-semibold text-slate-200 bg-white/10 border border-white/15 px-2 py-1 rounded-md">
                 {category || product.category || 'General Commodity'}
               </span>
               {is_demo && (
-                <span className="text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
-                  DEMO MODE
+                <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-400 px-2 py-0.5 rounded">
+                  Demo Sample
                 </span>
               )}
             </div>
 
-            <h1 className="text-xl sm:text-2xl font-black text-[#0F2942] tracking-tight mt-2">
+            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-2">
               {product.product_name || product.generic_name || 'Packaged Commodity'}
             </h1>
-            <div className="text-xs text-slate-500 mt-1 flex items-center gap-2">
-              <span>Manufacturer: <strong className="text-slate-700">{product.manufacturer?.name || 'Unverified'}</strong></span>
+            <div className="text-xs text-slate-300 mt-1 flex items-center gap-2 flex-wrap">
+              <span>
+                Manufacturer: <strong className="text-white">{product.manufacturer?.name || 'Unverified'}</strong>
+              </span>
               <span>•</span>
-              <span className="font-mono">
+              <span className="font-mono text-slate-300">
                 {new Date(created_at || Date.now()).toLocaleDateString('en-IN', {
                   month: 'short',
                   day: 'numeric',
@@ -157,26 +166,26 @@ export default function Results({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 pl-2">
-                Overall Determination:
+            <div className="flex items-center gap-2 bg-white/10 border border-white/15 p-2 rounded-xl backdrop-blur-xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-300 pl-1.5">
+                Determination:
               </span>
               <StatusBadge status={status} size="lg" />
             </div>
 
             <button
               onClick={onViewReport}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-blue-900 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-xl shadow-2xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-white/15 hover:bg-white/25 border border-white/20 rounded-xl transition-colors"
             >
-              <FileText size={15} />
+              <FileText size={15} className="text-amber-300" />
               <span>Full Report</span>
             </button>
 
             <button
               onClick={onNewInspection}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-[#0F2942] hover:bg-[#18395B] rounded-xl shadow-xs transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-extrabold text-[#0F2942] bg-amber-400 hover:bg-amber-300 rounded-xl shadow-xs transition-colors"
             >
-              <PlusCircle size={15} className="text-amber-400" />
+              <PlusCircle size={15} />
               <span>+ New Inspection</span>
             </button>
           </div>
@@ -196,7 +205,7 @@ export default function Results({
               <CheckCircle2 size={16} className="text-emerald-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-emerald-700 mt-2">
-              {summary.pass_count ?? summary.pass ?? 0}
+              {passCount}
             </div>
             <div className="text-[10px] text-emerald-700/80 mt-1 font-medium">Rules Verified</div>
           </div>
@@ -207,7 +216,7 @@ export default function Results({
               <XCircle size={16} className="text-rose-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-rose-700 mt-2">
-              {summary.fail_count ?? summary.fail ?? 0}
+              {failCount}
             </div>
             <div className="text-[10px] text-rose-700/80 mt-1 font-medium">Definite Violations</div>
           </div>
@@ -218,7 +227,7 @@ export default function Results({
               <AlertTriangle size={16} className="text-amber-600" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-amber-700 mt-2">
-              {summary.review_count ?? summary.review ?? 0}
+              {reviewCount}
             </div>
             <div className="text-[10px] text-amber-700/80 mt-1 font-medium">Needs Officer Check</div>
           </div>
@@ -229,32 +238,52 @@ export default function Results({
               <Layers size={16} className="text-slate-400" />
             </div>
             <div className="text-2xl sm:text-3xl font-black text-slate-700 mt-2">
-              {summary.na_count ?? summary.na ?? 0}
+              {naCount}
             </div>
             <div className="text-[10px] text-slate-500 mt-1 font-medium">Not Applicable</div>
           </div>
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-3">
-        <button
-          onClick={() => setActiveView('checks')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
-            activeView === 'checks' ? 'bg-[#0F2942] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/60'
-          }`}
-        >
-          Compliance Checks ({checks.length})
-        </button>
+      {/* Navigation Tabs + Active Highlight Indicator */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setActiveView('checks')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeView === 'checks'
+                ? 'bg-[#0F2942] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-200/60'
+            }`}
+          >
+            Compliance Checks ({checks.length})
+          </button>
 
-        <button
-          onClick={() => setActiveView('extracted')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
-            activeView === 'extracted' ? 'bg-[#0F2942] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-200/60'
-          }`}
-        >
-          Extracted Product Information
-        </button>
+          <button
+            onClick={() => setActiveView('extracted')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              activeView === 'extracted'
+                ? 'bg-[#0F2942] text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-200/60'
+            }`}
+          >
+            Extracted Product Information
+          </button>
+        </div>
+
+        {highlightedField && (
+          <div className="flex items-center gap-2 bg-amber-50 border border-amber-300 px-3 py-1.5 rounded-full text-xs font-bold text-amber-900">
+            <MapPin size={13} className="text-amber-600" />
+            <span>Highlighting: {FIELD_LABELS[highlightedField] || highlightedField}</span>
+            <button
+              onClick={() => setHighlightedField(null)}
+              className="ml-1 inline-flex items-center gap-1 text-[11px] text-amber-800 hover:text-amber-950 underline"
+            >
+              <RotateCcw size={11} />
+              Clear
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Tab 1: Compliance Checks */}
@@ -270,18 +299,6 @@ export default function Results({
               highlightedField={highlightedField}
               onBoxClick={handleBoxClick}
             />
-
-            {highlightedField && (
-              <div className="text-[11px] text-slate-500 px-2">
-                Highlighting: <strong className="text-slate-700">{highlightedField.replace('_', ' ')}</strong>
-                <button
-                  onClick={() => setHighlightedField(null)}
-                  className="ml-2 text-blue-700 hover:underline"
-                >
-                  clear
-                </button>
-              </div>
-            )}
           </div>
 
           {/* Right Column: Compliance Checks */}
@@ -290,19 +307,24 @@ export default function Results({
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                 Statutory Legal Metrology Checks (LM-001 — LM-009)
               </h3>
-              <span className="text-xs text-slate-500">
-                Click any check to highlight the declaration on the label
+              <span className="text-xs text-slate-500 hidden sm:inline">
+                Click any check to highlight the declaration &amp; view evidence
               </span>
             </div>
 
             <div className="space-y-3">
-              {checks.map((chk) => (
-                <CheckCard
-                  key={chk.rule_id}
-                  check={chk}
-                  onClick={() => handleOpenCheckModal(chk)}
-                />
-              ))}
+              {checks.map((chk) => {
+                const mappedField = resolveFieldFromRule(chk);
+                const isActive = mappedField && mappedField === highlightedField;
+                return (
+                  <CheckCard
+                    key={chk.rule_id}
+                    check={chk}
+                    isActive={isActive}
+                    onClick={() => handleOpenCheckModal(chk)}
+                  />
+                );
+              })}
             </div>
           </div>
         </div>
