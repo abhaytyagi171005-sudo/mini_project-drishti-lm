@@ -76,9 +76,12 @@ export default function ImagePreviewCard({
         {/* Body */}
         <div className="p-4 space-y-3">
           {/* Full package image with blinking box on active declaration */}
-          <div
-            className="relative w-full bg-slate-950 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
-            style={{ aspectRatio: `${imgW} / ${imgH}` }}
+                    <div
+            className="relative w-full max-w-sm mx-auto bg-slate-950 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
+            style={{
+              aspectRatio: `${imgW} / ${imgH}`,
+              maxHeight: '280px',
+            }}
             onClick={() => setIsZoomOpen(true)}
             title="Click to open fullscreen auto-zoom inspector"
           >
