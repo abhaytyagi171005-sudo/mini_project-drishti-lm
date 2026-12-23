@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Image as ImageIcon, Trash2, RefreshCw, CheckCircle2, ZoomIn } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Image as ImageIcon, Trash2, RefreshCw, CheckCircle2, ZoomIn, Maximize2 } from 'lucide-react';
 import ImageZoomModal from './ImageZoomModal';
 
 const FIELD_LABELS = {
@@ -45,6 +45,30 @@ export default function ImagePreviewCard({
   // Only render the bbox for the currently highlighted field
   const activeBox = availableFields.find((b) => b.field === highlightedField);
 
+  // Calculate auto-zoom transform to center the active bbox
+  const zoomTransform = useMemo(() => {
+    if (!activeBox) return { scale: 1, tx: 0, ty: 0 };
+
+    const [x1, y1, x2, y2] = activeBox.bbox;
+    const boxW = Math.max(10, x2 - x1);
+    const boxH = Math.max(10, y2 - y1);
+    const boxCenterX = x1 + boxW / 2;
+    const boxCenterY = y1 + boxH / 2;
+
+    // Target scale: make the box fill ~45% of the frame width or height
+    const scaleX = (imgW * 0.45) / boxW;
+    const scaleY = (imgH * 0.45) / boxH;
+    // Clamp scale between 2.2x and 4x so it zooms in nicely without pixelating too much
+    const scale = Math.min(4, Math.max(2.2, Math.min(scaleX, scaleY)));
+
+    // Translate so boxCenter aligns with image center
+    // Using percentage-based translation relative to image natural dimensions
+    const tx = (imgW / 2 - boxCenterX) * scale;
+    const ty = (imgH / 2 - boxCenterY) * scale;
+
+    return { scale, tx, ty };
+  }, [activeBox, imgW, imgH]);
+
   return (
     <>
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
@@ -79,51 +103,78 @@ export default function ImagePreviewCard({
         {/* Image display */}
         <div className="p-4 flex flex-col md:flex-row gap-4 items-start">
           <div className="w-full md:w-64 shrink-0">
-            <button
-              onClick={() => setIsZoomOpen(true)}
-              className="relative block w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-200 cursor-zoom-in"
+            {/* Viewport container with overflow hidden for auto-zoom */}
+            <div
+              className="relative w-full bg-slate-900 rounded-lg overflow-hidden border border-slate-200"
               style={{ aspectRatio: `${imgW} / ${imgH}` }}
-              title="Click to expand and inspect declarations"
             >
-              <img
-                src={imageSrc}
-                alt="Package Label"
-                className="absolute inset-0 w-full h-full object-fill"
-              />
+              {/* Transformed layer */}
+              <div
+                className="w-full h-full origin-center transition-transform duration-500 ease-out"
+                style={{
+                  transform: activeBox
+                    ? `scale(${zoomTransform.scale}) translate(${zoomTransform.tx / zoomTransform.scale}px, ${zoomTransform.ty / zoomTransform.scale}px)`
+                    : 'scale(1) translate(0px, 0px)',
+                }}
+              >
+                <img
+                  src={imageSrc}
+                  alt="Package Label"
+                  className="w-full h-full object-fill select-none"
+                />
 
-              {/* Only the currently active box — thin black border, no fill */}
+                {/* Active Box Overlay */}
+                {activeBox && (
+                  <svg
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                    viewBox={`0 0 ${imgW} ${imgH}`}
+                    preserveAspectRatio="none"
+                  >
+                    <rect
+                      x={activeBox.bbox[0]}
+                      y={activeBox.bbox[1]}
+                      width={Math.max(1, activeBox.bbox[2] - activeBox.bbox[0])}
+                      height={Math.max(1, activeBox.bbox[3] - activeBox.bbox[1])}
+                      className="bbox-pulse"
+                      fill="rgba(245, 158, 11, 0.15)"
+                      stroke="#f59e0b"
+                      strokeWidth={4}
+                      rx={4}
+                      ry={4}
+                    />
+                  </svg>
+                )}
+              </div>
+
+              {/* Reset Zoom button (only when zoomed) */}
               {activeBox && (
-                <svg
-                  className="absolute inset-0 w-full h-full pointer-events-none"
-                  viewBox={`0 0 ${imgW} ${imgH}`}
-                  preserveAspectRatio="none"
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBoxClick && onBoxClick(activeBox.field);
+                  }}
+                  className="absolute top-2 left-2 bg-black/75 hover:bg-black text-white text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 z-10"
                 >
-                  <rect
-                    x={activeBox.bbox[0]}
-                    y={activeBox.bbox[1]}
-                    width={Math.max(1, activeBox.bbox[2] - activeBox.bbox[0])}
-                    height={Math.max(1, activeBox.bbox[3] - activeBox.bbox[1])}
-                    stroke="#000"
-                    strokeWidth={2}
-                    fill="none"
-                    rx={2}
-                    ry={2}
-                  />
-                </svg>
+                  Reset Zoom
+                </button>
               )}
 
-              {/* Discreet expand hint */}
-              <div className="absolute bottom-1.5 right-1.5 bg-black/60 text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1">
-                <ZoomIn size={11} />
-                expand
-              </div>
-            </button>
+              {/* Expand to Fullscreen Modal button */}
+              <button
+                onClick={() => setIsZoomOpen(true)}
+                className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-[10px] font-semibold px-2 py-1 rounded flex items-center gap-1 z-10 cursor-zoom-in"
+                title="Open fullscreen inspector"
+              >
+                <Maximize2 size={11} />
+                Fullscreen
+              </button>
+            </div>
 
             {hasBoxes && (
-              <div className="text-[10px] text-slate-500 text-center mt-2">
+              <div className="text-[10px] text-slate-500 text-center mt-2 font-medium">
                 {highlightedField
-                  ? `Showing: ${FIELD_LABELS[highlightedField]}`
-                  : 'Click a chip below to locate a declaration'}
+                  ? `Auto-zoomed on: ${FIELD_LABELS[highlightedField]}`
+                  : 'Click a chip below to auto-zoom & highlight'}
               </div>
             )}
           </div>
@@ -175,9 +226,9 @@ export default function ImagePreviewCard({
                   <button
                     key={field}
                     onClick={() => onBoxClick && onBoxClick(field)}
-                    className={`flex items-center gap-1 px-2 py-1 rounded-full border transition-all ${
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border transition-all ${
                       highlightedField === field
-                        ? 'bg-slate-900 text-white border-slate-900 font-bold'
+                        ? 'bg-amber-500 text-white border-amber-600 font-bold shadow-sm'
                         : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'
                     }`}
                   >

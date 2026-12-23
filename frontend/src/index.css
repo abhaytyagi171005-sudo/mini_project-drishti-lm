@@ -46,3 +46,19 @@
     border: none !important;
   }
 }
+@keyframes pulseBox {
+  0%, 100% {
+    stroke: #f59e0b; /* amber-500 */
+    stroke-width: 6px;
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.9));
+  }
+  50% {
+    stroke: #ef4444; /* red-500 */
+    stroke-width: 10px;
+    filter: drop-shadow(0 0 14px rgba(239, 68, 68, 1));
+  }
+}
+
+.bbox-pulse {
+  animation: pulseBox 0.8s infinite ease-in-out;
+}
