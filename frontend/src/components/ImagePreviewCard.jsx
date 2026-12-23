@@ -42,48 +42,6 @@ export default function ImagePreviewCard({
   const hasBoxes = availableFields.length > 0;
   const activeBox = availableFields.find((b) => b.field === highlightedField);
 
-  // Normalize bbox to 0..1 fractions
-  const frac = (() => {
-    if (!activeBox) return null;
-    let [x1, y1, x2, y2] = activeBox.bbox;
-    if (x2 > 1.01 || y2 > 1.01) {
-      if (x2 > 100 || y2 > 100 || imgW > 200) {
-        x1 /= imgW; x2 /= imgW;
-        y1 /= imgH; y2 /= imgH;
-      } else {
-        x1 /= 100; x2 /= 100;
-        y1 /= 100; y2 /= 100;
-      }
-    }
-    x1 = Math.max(0, Math.min(1, x1));
-    y1 = Math.max(0, Math.min(1, y1));
-    x2 = Math.max(0, Math.min(1, x2));
-    y2 = Math.max(0, Math.min(1, y2));
-    const w = Math.max(0.02, x2 - x1);
-    const h = Math.max(0.02, y2 - y1);
-    return { x1, y1, w, h };
-  })();
-
-  // Crop with generous padding around the declaration
-  const pad = 0.45;
-  const crop = frac
-    ? {
-        x: Math.max(0, frac.x1 - frac.w * pad),
-        y: Math.max(0, frac.y1 - frac.h * pad),
-        w: Math.min(1, frac.w * (1 + 2 * pad)),
-        h: Math.min(1, frac.h * (1 + 2 * pad)),
-      }
-    : { x: 0, y: 0, w: 1, h: 1 };
-
-  const boxInCrop = frac
-    ? {
-        left: ((frac.x1 - crop.x) / crop.w) * 100,
-        top: ((frac.y1 - crop.y) / crop.h) * 100,
-        width: (frac.w / crop.w) * 100,
-        height: (frac.h / crop.h) * 100,
-      }
-    : null;
-
   return (
     <>
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
@@ -115,74 +73,66 @@ export default function ImagePreviewCard({
           </div>
         </div>
 
-        {/* Body: vertical layout so image + chips are full width and clearly visible */}
+        {/* Body */}
         <div className="p-4 space-y-3">
-          {/* Auto-cropped image viewport */}
+          {/* Full package image with blinking box on active declaration */}
           <div
-            className="relative w-full bg-slate-950 rounded-lg overflow-hidden border border-slate-200"
-            style={{
-              aspectRatio: `${crop.w * imgW} / ${crop.h * imgH}`,
-              maxHeight: '440px',
-            }}
+            className="relative w-full bg-slate-950 rounded-lg overflow-hidden border border-slate-200 cursor-pointer"
+            style={{ aspectRatio: `${imgW} / ${imgH}` }}
+            onClick={() => setIsZoomOpen(true)}
+            title="Click to open fullscreen auto-zoom inspector"
           >
             <img
               src={imageSrc}
               alt="Package Label"
-              className="absolute max-w-none select-none transition-all duration-500 ease-out"
-              style={{
-                width: `${(1 / crop.w) * 100}%`,
-                height: `${(1 / crop.h) * 100}%`,
-                left: `-${(crop.x / crop.w) * 100}%`,
-                top: `-${(crop.y / crop.h) * 100}%`,
-              }}
+              className="absolute inset-0 w-full h-full object-fill select-none"
             />
 
-            {/* Blinking highlight around the declaration */}
-            {boxInCrop && (
-              <div
-                className="absolute border-4 border-amber-400 bg-amber-400/15 animate-pulse pointer-events-none"
-                style={{
-                  left: `${boxInCrop.left}%`,
-                  top: `${boxInCrop.top}%`,
-                  width: `${boxInCrop.width}%`,
-                  height: `${boxInCrop.height}%`,
-                }}
-              />
+            {/* Blinking active declaration box */}
+            {activeBox && (
+              <svg
+                className="absolute inset-0 w-full h-full pointer-events-none"
+                viewBox={`0 0 ${imgW} ${imgH}`}
+                preserveAspectRatio="none"
+              >
+                <rect
+                  x={activeBox.bbox[0]}
+                  y={activeBox.bbox[1]}
+                  width={Math.max(1, activeBox.bbox[2] - activeBox.bbox[0])}
+                  height={Math.max(1, activeBox.bbox[3] - activeBox.bbox[1])}
+                  className="bbox-pulse"
+                  fill="rgba(245, 158, 11, 0.18)"
+                  stroke="#f59e0b"
+                  strokeWidth={4}
+                  rx={4}
+                  ry={4}
+                />
+              </svg>
             )}
 
             {/* Fullscreen button */}
             <button
-              onClick={() => setIsZoomOpen(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsZoomOpen(true);
+              }}
               className="absolute top-2 right-2 bg-black/75 hover:bg-black text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg flex items-center gap-1 z-10 cursor-zoom-in border border-white/15"
             >
               <Maximize2 size={12} />
               Fullscreen Zoom
             </button>
-
-            {/* Reset crop button when active */}
-            {highlightedField && (
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onBoxClick && onBoxClick(highlightedField);
-                }}
-                className="absolute top-2 left-2 bg-black/75 hover:bg-black text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg z-10 border border-white/15"
-              >
-                Show Full Image
-              </button>
-            )}
           </div>
 
           {/* Helper text */}
           {hasBoxes && (
             <div className="text-[11px] text-slate-500 text-center font-medium">
               {highlightedField
-                ? `Auto-zoomed on: ${FIELD_LABELS[highlightedField]} — click chip again to reset`
-                : 'Click a declaration chip below to auto-zoom & highlight'}
+                ? `Highlighting: ${FIELD_LABELS[highlightedField]} — click image for auto-zoom`
+                : 'Click a chip below or a statutory rule to highlight on label'}
             </div>
           )}
 
-          {/* Field chips — always visible right under the image */}
+          {/* Field chips */}
           {hasBoxes && (
             <div className="flex flex-wrap gap-2">
               {availableFields.map(({ field }) => (
