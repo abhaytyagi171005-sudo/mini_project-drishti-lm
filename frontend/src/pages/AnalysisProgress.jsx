@@ -7,6 +7,8 @@ import {
   Scale,
   ShieldCheck,
   Package,
+  Server,
+  Clock,
 } from 'lucide-react';
 
 export default function AnalysisProgress({
@@ -55,14 +57,18 @@ export default function AnalysisProgress({
   ];
 
   const [currentStage, setCurrentStage] = useState(1);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   useEffect(() => {
-    // Staged progression while backend API processes
     const timer1 = setTimeout(() => setCurrentStage(2), 600);
     const timer2 = setTimeout(() => setCurrentStage(3), 1400);
     const timer3 = setTimeout(() => setCurrentStage(4), 2200);
     const timer4 = setTimeout(() => setCurrentStage(5), 3000);
     const timer5 = setTimeout(() => setCurrentStage(6), 3700);
+
+    const tick = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
 
     return () => {
       clearTimeout(timer1);
@@ -70,8 +76,11 @@ export default function AnalysisProgress({
       clearTimeout(timer3);
       clearTimeout(timer4);
       clearTimeout(timer5);
+      clearInterval(tick);
     };
   }, []);
+
+  const isColdStart = elapsedSeconds >= 7 && !error;
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 pb-12">
@@ -87,7 +96,21 @@ export default function AnalysisProgress({
           <p className="text-xs text-slate-500 mt-1">
             Category: <span className="font-semibold text-slate-700">{category || 'Auto Detect'}</span> • Running automated Legal Metrology inspection pipeline.
           </p>
+          <div className="inline-flex items-center gap-1.5 mt-2 text-[11px] font-mono font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
+            <Clock size={12} />
+            {elapsedSeconds}s elapsed
+          </div>
         </div>
+
+        {/* Cold-start / Render wake-up banner */}
+        {isColdStart && (
+          <div className="mb-5 p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5">
+            <Server size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <div className="leading-relaxed">
+              <strong className="font-bold">Waking up compliance engine...</strong> The backend instance was idle and is spinning up (typically 30–50 seconds on free hosting). Your image is queued — please keep this page open.
+            </div>
+          </div>
+        )}
 
         {/* Image Thumbnail & Pipeline Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
